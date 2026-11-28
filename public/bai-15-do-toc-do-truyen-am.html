@@ -1,0 +1,1464 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Thí nghiệm ảo Bài 15: Đo tốc độ truyền âm trong không khí (Vật lí 11 - KNTT)</title>
+    <!-- Tích hợp Tailwind CSS qua CDN (có sẵn CSS dự phòng bên dưới để chạy mượt cả khi ngoại tuyến) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      /* Phông chữ & thiết lập cơ bản (hoạt động tốt cả khi không có Internet) */
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #64748b;
+        --sky: #0284c7;
+        --crimson: #dc2626;
+        --emerald: #059669;
+        --amber: #d97706;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      .font-mono-num {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-variant-numeric: tabular-nums;
+      }
+      /* Thanh trượt chuẩn thiết bị phòng thí nghiệm */
+      input[type="range"].lab-slider {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        outline: none;
+        cursor: pointer;
+      }
+      input[type="range"].lab-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #0284c7;
+        border: 2px solid #ffffff;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+      }
+      input[type="range"].lab-slider.slider-red::-webkit-slider-thumb {
+        background: #dc2626;
+      }
+      input[type="range"].lab-slider.slider-amber::-webkit-slider-thumb {
+        background: #d97706;
+      }
+      /* Bố cục 2 cột dự phòng khi chạy offline không tải được CDN */
+      .lab-container {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      .lab-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 20px;
+        align-items: start;
+      }
+      @media (min-width: 1024px) {
+        .lab-grid {
+          grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        }
+        .sticky-stage {
+          position: sticky;
+          top: 68px;
+        }
+      }
+      .panel {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 16px;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      #apparatusCanvas {
+        touch-action: none;
+        user-select: none;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-900">
+    <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <span class="text-sm sm:text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
+          Vật lí 11 · Bài 15: Đo tốc độ truyền âm trong không khí
+        </span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="btnTopExportPng"
+            type="button"
+            class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+          >
+            Xuất ảnh PNG
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- NỘI DUNG CHÍNH 2 CỘT: TRÁI (60%) BỘ THÍ NGHIỆM | PHẢI (40%) ĐIỀU KHIỂN & BẢNG 15.1 -->
+    <main class="lab-container">
+      <div class="lab-grid">
+        <!-- CỘT TRÁI (60%): MÔ PHỎNG BỘ THÍ NGHIỆM HTML5 CANVAS + KÍNH LÚP & BẢNG HƯỚNG DẪN -->
+        <div class="space-y-4">
+          <section class="panel space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h1 class="text-base sm:text-lg font-bold text-slate-900">
+                  Bộ thí nghiệm ống cộng hưởng cột khí
+                </h1>
+                <p class="text-xs text-slate-500">
+                  Kết nối tri thức với cuộc sống · Ống thủy tinh hữu cơ 670 mm (thước 0 – 660 mm)
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="inline-flex p-0.5 bg-slate-100 rounded-lg border border-slate-200 text-xs">
+                  <button data-vmode="both" class="vmode-btn px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm cursor-pointer">
+                    Cả hai
+                  </button>
+                  <button data-vmode="envelope" class="vmode-btn px-2.5 py-1 rounded-md font-medium text-slate-600 cursor-pointer">
+                    Đường bao
+                  </button>
+                  <button data-vmode="particles" class="vmode-btn px-2.5 py-1 rounded-md font-medium text-slate-600 cursor-pointer">
+                    Hạt khí
+                  </button>
+                </div>
+                <button
+                  id="btnQuickMute"
+                  type="button"
+                  class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                >
+                  Âm thanh: Bật
+                </button>
+              </div>
+            </div>
+
+            <div class="border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
+              <canvas id="apparatusCanvas" style="aspect-ratio: 760 / 700;"></canvas>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 font-mono-num">
+              <div id="liveSummaryText">l = 80 mm · f = 500 Hz · T = 25,0 °C · λ ≈ 693 mm</div>
+              <div class="font-sans text-slate-500">Phím ↑/↓ chỉnh ±1 mm (Shift + ↑/↓ chỉnh ±10 mm)</div>
+            </div>
+          </section>
+
+          <!-- BẢNG HƯỚNG DẪN HỌC SINH THỰC HIỆN CÁC BƯỚC THỰC HÀNH -->
+          <section class="panel !p-0 overflow-hidden">
+            <div class="px-4 py-3 flex items-center justify-between gap-3 border-b border-slate-100">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-900">
+                  Bảng hướng dẫn học sinh thực hiện các bước thực hành
+                </h2>
+                <p id="guideProgressText" class="text-xs text-slate-500 mt-0.5 font-mono-num">
+                  Tiến độ thực hành: 0/6 bước · Tự động cập nhật theo thao tác
+                </p>
+              </div>
+              <button
+                id="btnToggleGuide"
+                type="button"
+                class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 cursor-pointer whitespace-nowrap"
+              >
+                Thu gọn
+              </button>
+            </div>
+            <div id="guideTableWrap" class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                    <th class="py-2.5 px-3 whitespace-nowrap">Bước</th>
+                    <th class="py-2.5 px-3">Thao tác trên mô phỏng</th>
+                    <th class="py-2.5 px-3">Quan sát &amp; Lưu ý vật lí</th>
+                    <th class="py-2.5 px-3 text-center whitespace-nowrap">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody id="guideTableBody" class="divide-y divide-slate-100 align-top"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- CỘT PHẢI (40%): ĐỒNG HỒ dB, ĐIỀU KHIỂN & BẢNG 15.1 -->
+        <div class="space-y-4">
+          <!-- 1. ĐỒNG HỒ MỨC CƯỜNG ĐỘ ÂM (dB) & DAO ĐỘNG KÍ -->
+          <section class="panel space-y-3">
+            <div class="flex items-baseline justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-900">
+                  Đồng hồ mức cường độ âm &amp; Dạng sóng tại miệng ống
+                </h2>
+                <p id="statusText" class="text-xs text-slate-500 mt-0.5">○ Tắt nguồn</p>
+              </div>
+              <div class="text-right font-mono-num">
+                <span id="dbValue" class="text-2xl font-bold text-slate-900">36,0</span>
+                <span class="text-xs text-slate-500 ml-1">dB</span>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="relative h-3.5 w-full bg-slate-100 rounded-md overflow-hidden border border-slate-200">
+                <div id="dbBar" class="h-full bg-slate-300" style="width: 2%;"></div>
+                <div id="dbPeakLine" class="hidden absolute top-0 bottom-0 w-0.5 bg-red-600" style="left: 2%;"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-mono-num text-slate-500">
+                <span>35 dB</span>
+                <span>60 dB</span>
+                <span>
+                  Đỉnh: <strong id="peakDbText">36,0</strong> dB
+                  <button id="btnResetPeak" type="button" class="ml-1 text-sky-700 underline cursor-pointer">
+                    Xóa đỉnh
+                  </button>
+                </span>
+                <span>92 dB</span>
+              </div>
+            </div>
+
+            <div class="rounded-lg overflow-hidden border border-slate-800">
+              <canvas id="scopeCanvas" style="aspect-ratio: 440 / 112;"></canvas>
+            </div>
+          </section>
+
+          <!-- 2. BẢNG ĐIỀU KHIỂN THÔNG SỐ -->
+          <section class="panel space-y-4">
+            <div class="flex items-center gap-2.5">
+              <button
+                id="btnPower"
+                type="button"
+                class="flex-1 py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer"
+              >
+                Bật máy phát tần số
+              </button>
+              <button
+                id="btnMute"
+                type="button"
+                class="py-2.5 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap"
+              >
+                Tắt tiếng
+              </button>
+            </div>
+
+            <!-- Tần số f -->
+            <div class="space-y-2 pt-2 border-t border-slate-100">
+              <div class="flex items-baseline justify-between">
+                <label for="freqSlider" class="text-xs font-semibold text-slate-800">Tần số nguồn âm (f)</label>
+                <span class="font-mono-num"><strong id="freqDisplay" class="text-base text-sky-700">500</strong> <span class="text-xs text-slate-500">Hz</span></span>
+              </div>
+              <input id="freqSlider" type="range" min="200" max="1000" step="1" value="500" class="lab-slider" />
+              <div class="grid grid-cols-4 gap-1.5 text-xs font-mono-num">
+                <button data-fstep="-10" class="fstep-btn py-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">-10 Hz</button>
+                <button data-fstep="-1" class="fstep-btn py-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">-1 Hz</button>
+                <button data-fstep="1" class="fstep-btn py-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">+1 Hz</button>
+                <button data-fstep="10" class="fstep-btn py-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">+10 Hz</button>
+              </div>
+              <p id="lowFreqWarn" class="hidden text-[11.5px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5">
+                Lưu ý: Ở tần số thấp này, vị trí cộng hưởng thứ 2 vượt quá ống 660 mm. Hãy tăng f ≥ 410 Hz để đo cả l₁ và l₂.
+              </p>
+            </div>
+
+            <!-- Vị trí pít-tông l -->
+            <div class="space-y-2 pt-2 border-t border-slate-100">
+              <div class="flex items-baseline justify-between">
+                <label for="pistonSlider" class="text-xs font-semibold text-slate-800">Chiều dài cột khí — Vị trí pít-tông (l)</label>
+                <span class="font-mono-num"><strong id="pistonDisplay" class="text-base text-red-600">80</strong> <span class="text-xs text-slate-500">mm</span></span>
+              </div>
+              <input id="pistonSlider" type="range" min="0" max="660" step="1" value="80" class="lab-slider slider-red" />
+              <div class="grid grid-cols-4 gap-1.5 text-xs font-mono-num">
+                <button data-pstep="-10" class="pstep-btn py-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">-10 mm</button>
+                <button data-pstep="-1" class="pstep-btn py-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">-1 mm</button>
+                <button data-pstep="1" class="pstep-btn py-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">+1 mm</button>
+                <button data-pstep="10" class="pstep-btn py-1.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">+10 mm</button>
+              </div>
+            </div>
+
+            <!-- Nhiệt độ T -->
+            <div class="space-y-1.5 pt-2 border-t border-slate-100">
+              <div class="flex items-baseline justify-between">
+                <label for="tempSlider" class="text-xs font-semibold text-slate-800">Nhiệt độ không khí (T)</label>
+                <span class="font-mono-num"><strong id="tempDisplay" class="text-base text-amber-700">25,0</strong> <span class="text-xs text-slate-500">°C</span></span>
+              </div>
+              <input id="tempSlider" type="range" min="15" max="40" step="0.5" value="25" class="lab-slider slider-amber" />
+              <div class="flex justify-between text-[11px] font-mono-num text-slate-500">
+                <span>15 °C</span>
+                <span>v = 331,4 + 0,6·T = <strong id="vTheoryText" class="text-slate-700">346,4 m/s</strong></span>
+                <span>40 °C</span>
+              </div>
+            </div>
+
+            <!-- Tùy chọn Sai số thực tế & Gợi ý cộng hưởng -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+              <button
+                id="btnRealError"
+                type="button"
+                class="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                <span>Sai số thực tế (±0,5%)</span>
+                <strong id="realErrorBadge" class="font-mono-num text-[11px]">TẮT</strong>
+              </button>
+              <button
+                id="btnShowHints"
+                type="button"
+                class="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                <span>Gợi ý cộng hưởng</span>
+                <strong id="hintsBadge" class="font-mono-num text-[11px]">ẨN</strong>
+              </button>
+            </div>
+          </section>
+
+          <!-- 3. BẢNG 15.1 & ĐỐI CHIẾU KẾT QUẢ -->
+          <section class="panel space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-900">Bảng 15.1 — Ghi nhận &amp; Đối chiếu số liệu</h2>
+                <p id="activeTrialHint" class="text-xs text-slate-500 mt-0.5">Đang chọn Lần đo 1</p>
+              </div>
+              <div class="inline-flex p-0.5 bg-slate-100 rounded-lg border border-slate-200 text-xs">
+                <button data-trial="0" class="trial-tab px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm cursor-pointer">Lần 1</button>
+                <button data-trial="1" class="trial-tab px-2.5 py-1 rounded-md font-medium text-slate-600 cursor-pointer">Lần 2</button>
+                <button data-trial="2" class="trial-tab px-2.5 py-1 rounded-md font-medium text-slate-600 cursor-pointer">Lần 3</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="btnRecordL1" type="button" class="py-2.5 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                Ghi nhận l₁ (80 mm)
+              </button>
+              <button id="btnRecordL2" type="button" class="py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                Ghi nhận l₂ (80 mm)
+              </button>
+            </div>
+
+            <div class="overflow-x-auto border border-slate-200 rounded-lg">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                    <th class="py-2 px-2.5">Lần đo</th>
+                    <th class="py-2 px-2 text-right">f (Hz)</th>
+                    <th class="py-2 px-2 text-right">l₁ (mm)</th>
+                    <th class="py-2 px-2 text-right">l₂ (mm)</th>
+                    <th class="py-2 px-2 text-right">d = l₂−l₁ (mm)</th>
+                    <th class="py-2 px-2 text-center">Xóa</th>
+                  </tr>
+                </thead>
+                <tbody id="tableBody" class="divide-y divide-slate-100 font-mono-num"></tbody>
+              </table>
+            </div>
+
+            <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              Công thức: <strong class="font-mono-num text-slate-900">v = 2 · d · f</strong> (nhớ đổi d từ mm sang m bằng cách chia 1000).
+            </div>
+
+            <!-- Ô nhập tự tính & Kiểm tra -->
+            <div class="space-y-2.5 pt-1 border-t border-slate-100">
+              <label for="studentVInput" class="block text-xs font-semibold text-slate-800">
+                Tốc độ truyền âm bạn tự tính (m/s):
+              </label>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  id="studentVInput"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="Ví dụ: 346,4"
+                  class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-num"
+                />
+                <button
+                  id="btnVerify"
+                  type="button"
+                  class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  Kiểm tra &amp; Đối chiếu kết quả
+                </button>
+              </div>
+              <div id="verifyBox" class="hidden rounded-lg border p-3 text-xs space-y-2"></div>
+            </div>
+
+            <!-- Họ tên, Lớp & Nút Xuất PNG/CSV/Đặt lại -->
+            <div class="pt-3 border-t border-slate-100 space-y-2.5">
+              <div class="grid grid-cols-3 gap-2">
+                <input id="studentName" type="text" placeholder="Họ tên học sinh (tùy chọn)" class="col-span-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs" />
+                <input id="studentClass" type="text" placeholder="Lớp (VD: 11A1)" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs" />
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btnExportPng" type="button" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer">
+                  Xuất ảnh PNG
+                </button>
+                <button id="btnExportCsv" type="button" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer">
+                  Xuất file CSV
+                </button>
+                <button id="btnReset" type="button" class="px-3 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer">
+                  Đặt lại
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      /**
+       * ======================================================================
+       * THÍ NGHIỆM ẢO BÀI 15: ĐO TỐC ĐỘ TRUYỀN ÂM TRONG KHÔNG KHÍ (VẬT LÍ 11)
+       * Phiên bản 1 file HTML độc lập — Giáo viên có thể tùy chỉnh hằng số ở đây
+       * ======================================================================
+       */
+      const TUBE_MAX_SCALE_MM = 660; // Vạch chia độ 0 - 660 mm (ống dài 670 mm)
+      const END_CORRECTION_MM = 10.5; // Hiệu chỉnh đầu ống hở Δl ≈ 0,3*D
+      const FREQ_MIN = 200;
+      const FREQ_MAX = 1000;
+
+      // Trạng thái toàn cục của thí nghiệm
+      const state = {
+        isPowerOn: false,
+        isMuted: false,
+        frequency: 500,
+        temperature: 25.0,
+        pistonMm: 80,
+        realisticError: false,
+        errorFactor: 0,
+        dbJitter: 0,
+        showHints: false,
+        visualMode: "both", // 'both' | 'envelope' | 'particles'
+        peakDb: 36.0,
+        activeTrial: 0,
+        trials: [
+          { index: 1, frequency: 500, temperature: 25.0, l1: null, l2: null },
+          { index: 2, frequency: 500, temperature: 25.0, l1: null, l2: null },
+          { index: 3, frequency: 500, temperature: 25.0, l1: null, l2: null },
+        ],
+        lastVerification: null,
+        hasExported: false,
+        guideExpanded: true,
+        isDragging: false,
+        dragMode: "none",
+        dragStartY: 0,
+        dragStartMm: 0,
+      };
+
+      const fmtVi = (n, d = 1) => Number(n).toFixed(d).replace(".", ",");
+      const calcTheoreticalSpeed = (T) => 331.4 + 0.6 * T;
+      const calcEffectiveSpeed = () =>
+        calcTheoreticalSpeed(state.temperature) * (state.realisticError ? 1 + state.errorFactor : 1);
+
+      function calcResonances(v, f) {
+        const lambdaMm = (v / f) * 1000;
+        const list = [];
+        for (let k = 0; k < 12; k++) {
+          const lk = ((2 * k + 1) * lambdaMm) / 4 - END_CORRECTION_MM;
+          if (lk > TUBE_MAX_SCALE_MM) break;
+          if (lk >= 0) list.push(lk);
+        }
+        return list;
+      }
+
+      function calcResponse() {
+        const v = calcEffectiveSpeed();
+        if (!state.isPowerOn) {
+          return { gain: 0, db: 36.0, isResonant: false, v };
+        }
+        const lEff = Math.max(0, state.pistonMm + END_CORRECTION_MM) / 1000;
+        const kw = (2 * Math.PI * state.frequency) / v;
+        const damping = 0.088;
+        const c = Math.cos(kw * lEff);
+        const raw = 1 / Math.sqrt(c * c + damping * damping);
+        const rawMax = 1 / damping;
+        const rawMin = 1 / Math.sqrt(1 + damping * damping);
+        const gain = Math.max(0, Math.min(1, (raw - rawMin) / (rawMax - rawMin)));
+        const db = Math.max(35, 56 + 32 * Math.pow(gain, 0.85) + (state.realisticError ? state.dbJitter : 0));
+        return { gain, db, isResonant: gain >= 0.91, v };
+      }
+
+      /* ---------------- WEB AUDIO API (PHÁT ÂM THANH SÓNG SIN) ---------------- */
+      let audioCtx = null, osc = null, gainNode = null;
+      function updateAudio() {
+        const resp = calcResponse();
+        if (state.isPowerOn && !state.isMuted && !audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            audioCtx = new AC();
+            osc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            gainNode = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(state.frequency, audioCtx.currentTime);
+            filter.type = "lowpass";
+            filter.frequency.setValueAtTime(2400, audioCtx.currentTime);
+            gainNode.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+            osc.connect(filter);
+            filter.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            osc.start();
+          }
+        }
+        if (!audioCtx || !osc || !gainNode) return;
+        if (audioCtx.state === "suspended" && state.isPowerOn && !state.isMuted) {
+          audioCtx.resume().catch(() => {});
+        }
+        const now = audioCtx.currentTime;
+        osc.frequency.setTargetAtTime(state.frequency, now, 0.018);
+        const target = state.isPowerOn && !state.isMuted ? 0.028 + 0.22 * Math.pow(resp.gain, 1.35) : 0.0001;
+        gainNode.gain.setTargetAtTime(target, now, 0.035);
+      }
+
+      /* ---------------- VẼ BỘ THÍ NGHIỆM TRÊN HTML5 CANVAS ---------------- */
+      const appCanvas = document.getElementById("apparatusCanvas");
+      const appCtx = appCanvas.getContext("2d");
+      const scopeCanvas = document.getElementById("scopeCanvas");
+      const scopeCtx = scopeCanvas.getContext("2d");
+
+      const LOGICAL_W = 760, LOGICAL_H = 700;
+      const TUBE_CX = 278, TUBE_W = 68, TUBE_L = TUBE_CX - 34, TUBE_R = TUBE_CX + 34;
+      const TUBE_BOTTOM_Y = 564, SCALE_TOP_Y = 86, TUBE_TOP_Y = 76, BENCH_Y = 626;
+      const PX_PER_MM = (TUBE_BOTTOM_Y - SCALE_TOP_Y) / TUBE_MAX_SCALE_MM;
+      const GEN_X = 468, GEN_Y = 468, GEN_W = 256, GEN_H = 158;
+      const GEN_BTN = { x: GEN_X + 204, y: GEN_Y + 106, w: 36, h: 32 };
+
+      const mmToY = (mm) => TUBE_BOTTOM_Y - mm * PX_PER_MM;
+      const yToMm = (y) => Math.max(0, Math.min(TUBE_MAX_SCALE_MM, Math.round((TUBE_BOTTOM_Y - y) / PX_PER_MM)));
+
+      function rrect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      let wavePhase = 0;
+      let scopePhase = 0;
+      let lastTs = performance.now();
+
+      function renderLoop(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        const resp = calcResponse();
+
+        if (state.isPowerOn) {
+          const omega = 4.2 + ((state.frequency - FREQ_MIN) / (FREQ_MAX - FREQ_MIN)) * 8.5;
+          wavePhase += dt * omega;
+          const cycles = 2.4 + ((state.frequency - FREQ_MIN) / (FREQ_MAX - FREQ_MIN)) * 7.2;
+          scopePhase += dt * (5.5 + cycles * 1.1);
+        }
+
+        drawApparatus(resp);
+        drawOscilloscope(resp);
+        requestAnimationFrame(renderLoop);
+      }
+
+      function drawApparatus(resp) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (appCanvas.width !== LOGICAL_W * dpr || appCanvas.height !== LOGICAL_H * dpr) {
+          appCanvas.width = LOGICAL_W * dpr;
+          appCanvas.height = LOGICAL_H * dpr;
+        }
+        const ctx = appCtx;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Nền lưới phòng thí nghiệm
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+        ctx.fillStyle = "rgba(148,163,184,0.22)";
+        for (let gx = 24; gx < LOGICAL_W; gx += 28) {
+          for (let gy = 24; gy < BENCH_Y; gy += 28) ctx.fillRect(gx, gy, 1.5, 1.5);
+        }
+
+        // Bàn thí nghiệm
+        ctx.fillStyle = "#CBD5E1";
+        ctx.fillRect(0, BENCH_Y, LOGICAL_W, 24);
+        ctx.fillStyle = "#94A3B8";
+        ctx.fillRect(0, BENCH_Y + 24, LOGICAL_W, 5);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.fillRect(0, BENCH_Y + 29, LOGICAL_W, LOGICAL_H - BENCH_Y - 29);
+
+        // Giá đỡ thẳng đứng & kẹp ống
+        const rodX = 178;
+        ctx.fillStyle = "#1E293B";
+        rrect(ctx, 118, BENCH_Y - 13, 224, 16, 4);
+        ctx.fill();
+        ctx.fillStyle = "#94A3B8";
+        ctx.fillRect(rodX - 5.5, 36, 11, BENCH_Y - 58);
+        ctx.fillStyle = "#475569";
+        rrect(ctx, 122, 42, 168, 9, 4);
+        ctx.fill();
+        [122, 514].forEach((cy) => {
+          ctx.fillStyle = "#334155";
+          rrect(ctx, rodX - 11, cy - 9, 22, 18, 3);
+          ctx.fill();
+          ctx.fillStyle = "#94A3B8";
+          ctx.fillRect(rodX + 11, cy - 3.5, TUBE_L - rodX - 7, 7);
+          ctx.strokeStyle = "#334155";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(TUBE_L - 2, cy);
+          ctx.lineTo(TUBE_R + 2, cy);
+          ctx.stroke();
+        });
+
+        // Ròng rọc, dây kéo & tay nắm
+        const p1x = TUBE_CX, p2x = 130, py = 46, pr = 14;
+        const pistonY = mmToY(state.pistonMm);
+        const handleY = 128 + (state.pistonMm / TUBE_MAX_SCALE_MM) * 400;
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p1x, pistonY - 30);
+        ctx.lineTo(p1x, py);
+        ctx.moveTo(p1x, py - pr + 2);
+        ctx.lineTo(p2x, py - pr + 2);
+        ctx.moveTo(p2x - pr + 2, py);
+        ctx.lineTo(p2x - pr + 2, handleY);
+        ctx.stroke();
+
+        const rot = (state.pistonMm / TUBE_MAX_SCALE_MM) * Math.PI * 10;
+        [p1x, p2x].forEach((px) => {
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.fillStyle = "#CBD5E1";
+          ctx.strokeStyle = "#334155";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, pr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.rotate(rot);
+          ctx.strokeStyle = "#64748B";
+          ctx.lineWidth = 1.5;
+          for (let i = 0; i < 4; i++) {
+            const a = (i * Math.PI) / 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a) * (pr - 3), Math.sin(a) * (pr - 3));
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+
+        const hx = p2x - pr + 2;
+        ctx.fillStyle = state.isDragging ? "#0284C7" : "#334155";
+        rrect(ctx, hx - 12, handleY, 24, 30, 5);
+        ctx.fill();
+
+        // Dây tín hiệu từ máy phát tới loa
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#DC2626";
+        ctx.beginPath();
+        ctx.moveTo(GEN_X + 24, GEN_Y + 132);
+        ctx.bezierCurveTo(GEN_X + 6, BENCH_Y + 2, TUBE_CX + 68, BENCH_Y + 2, TUBE_CX + 26, BENCH_Y - 26);
+        ctx.stroke();
+        ctx.strokeStyle = "#1E293B";
+        ctx.beginPath();
+        ctx.moveTo(GEN_X + 48, GEN_Y + 132);
+        ctx.bezierCurveTo(GEN_X + 36, BENCH_Y + 10, TUBE_CX + 74, BENCH_Y + 8, TUBE_CX + 26, BENCH_Y - 18);
+        ctx.stroke();
+
+        // Loa nhỏ sát miệng dưới ống
+        const spTop = TUBE_BOTTOM_Y + 14;
+        if (state.isPowerOn) {
+          const rgb = resp.gain >= 0.9 ? "220,38,38" : "2,132,199";
+          for (let i = 0; i < 3; i++) {
+            const prog = (wavePhase * 0.25 + i / 3) % 1;
+            ctx.strokeStyle = `rgba(${rgb},${((1 - prog) * (0.22 + resp.gain * 0.45)).toFixed(2)})`;
+            ctx.lineWidth = 1.5 + resp.gain * 1.4;
+            ctx.beginPath();
+            ctx.arc(TUBE_CX, TUBE_BOTTOM_Y + 2, 16 + prog * (26 + resp.gain * 28), Math.PI * 1.12, Math.PI * 1.88);
+            ctx.stroke();
+          }
+        }
+        ctx.fillStyle = "#1E293B";
+        rrect(ctx, TUBE_CX - 28, spTop + 22, 56, 20, 4);
+        ctx.fill();
+        ctx.fillStyle = "#475569";
+        ctx.beginPath();
+        ctx.moveTo(TUBE_CX - 34, spTop + 4);
+        ctx.lineTo(TUBE_CX + 34, spTop + 4);
+        ctx.lineTo(TUBE_CX + 22, spTop + 24);
+        ctx.lineTo(TUBE_CX - 22, spTop + 24);
+        ctx.closePath();
+        ctx.fill();
+        const vib = state.isPowerOn ? Math.cos(wavePhase) * (1.2 + resp.gain * 2.5) : 0;
+        ctx.fillStyle = "#0F172A";
+        ctx.beginPath();
+        ctx.ellipse(TUBE_CX, spTop + 4, 34, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = state.isPowerOn && resp.gain >= 0.9 ? "#F59E0B" : "#64748B";
+        ctx.beginPath();
+        ctx.ellipse(TUBE_CX, spTop + 3 - vib, 12, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ống trụ thủy tinh hữu cơ 670 mm
+        ctx.fillStyle = "rgba(255,255,255,0.82)";
+        ctx.fillRect(TUBE_L, TUBE_TOP_Y, TUBE_W, TUBE_BOTTOM_Y - TUBE_TOP_Y);
+
+        if (state.isPowerOn && state.pistonMm > 4 && resp.gain > 0.65) {
+          const g = (resp.gain - 0.65) / 0.35;
+          ctx.fillStyle = `rgba(245,158,11,${(g * 0.16).toFixed(3)})`;
+          ctx.fillRect(TUBE_L + 1, pistonY, TUBE_W - 2, TUBE_BOTTOM_Y - pistonY);
+        }
+
+        // Sóng dừng trong cột khí
+        if (state.pistonMm > 2) {
+          const lambdaMm = (resp.v / state.frequency) * 1000;
+          const kMm = (2 * Math.PI) / lambdaMm;
+          const act = state.isPowerOn ? 0.24 + 0.76 * resp.gain : 0;
+          const maxEnv = 27 * act;
+          const cosT = Math.cos(wavePhase);
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(TUBE_L + 1.5, pistonY, TUBE_W - 3, TUBE_BOTTOM_Y - pistonY);
+          ctx.clip();
+
+          if (state.visualMode === "particles" || state.visualMode === "both") {
+            for (let yMm = 8; yMm < state.pistonMm - 3; yMm += 18) {
+              const sp = Math.sin(kMm * (state.pistonMm - yMm));
+              const dy = mmToY(yMm + 7.5 * act * sp * cosT);
+              ctx.fillStyle = state.isPowerOn && resp.isResonant ? "rgba(2,132,199,0.65)" : "rgba(71,85,105,0.45)";
+              for (let c = 0; c < 5; c++) {
+                const px = TUBE_L + 11 + (c / 4) * (TUBE_W - 22);
+                ctx.beginPath();
+                ctx.arc(px, dy, 2.1, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+
+          if ((state.visualMode === "envelope" || state.visualMode === "both") && state.isPowerOn) {
+            const steps = Math.max(24, Math.round(state.pistonMm / 3));
+            const drawWave = (sign, mult, color, dashed, lw) => {
+              ctx.strokeStyle = color;
+              ctx.lineWidth = lw;
+              ctx.setLineDash(dashed ? [4, 3] : []);
+              ctx.beginPath();
+              for (let i = 0; i <= steps; i++) {
+                const yMm = state.pistonMm - (i / steps) * state.pistonMm;
+                const dx = sign * maxEnv * Math.sin(kMm * (state.pistonMm - yMm)) * mult;
+                if (i === 0) ctx.moveTo(TUBE_CX + dx, mmToY(yMm));
+                else ctx.lineTo(TUBE_CX + dx, mmToY(yMm));
+              }
+              ctx.stroke();
+              ctx.setLineDash([]);
+            };
+            drawWave(1, 1, "rgba(2,132,199,0.55)", true, 1.2);
+            drawWave(-1, 1, "rgba(220,38,38,0.55)", true, 1.2);
+            drawWave(1, cosT, "#0284C7", false, 2.2);
+            drawWave(-1, cosT, "#DC2626", false, 2.2);
+          }
+          ctx.restore();
+
+          // Nhãn Nút sóng / Bụng sóng
+          if (state.isPowerOn && state.pistonMm >= 40) {
+            ctx.textAlign = "right";
+            ctx.font = "600 10px sans-serif";
+            for (let m = 0; m < 8; m++) {
+              const nm = state.pistonMm - m * (lambdaMm / 2);
+              if (nm < 8) break;
+              const ny = mmToY(nm);
+              ctx.fillStyle = "#0F172A";
+              ctx.beginPath();
+              ctx.arc(TUBE_CX, ny, 3.2, 0, Math.PI * 2);
+              ctx.fill();
+              if (m === 0 || (ny > pistonY + 24 && ny < TUBE_BOTTOM_Y - 18)) {
+                ctx.fillText("Nút", TUBE_L - 6, ny + 3);
+              }
+            }
+            for (let m = 0; m < 8; m++) {
+              const am = state.pistonMm - (m + 0.5) * (lambdaMm / 2);
+              if (am < -14) break;
+              if (am <= state.pistonMm - 18 && am >= -6) {
+                ctx.fillStyle = "#DC2626";
+                ctx.fillText("Bụng", TUBE_L - 6, mmToY(Math.max(4, am)) + 3);
+              }
+            }
+            ctx.textAlign = "left";
+          }
+        }
+
+        // Gợi ý vị trí cộng hưởng
+        if (state.showHints) {
+          const list = calcResonances(resp.v, state.frequency);
+          list.forEach((pos, idx) => {
+            const ry = mmToY(pos);
+            ctx.save();
+            ctx.strokeStyle = "#D97706";
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(TUBE_L - 14, ry);
+            ctx.lineTo(TUBE_R + 4, ry);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#B45309";
+            ctx.font = "600 10.5px monospace";
+            ctx.textAlign = "right";
+            ctx.fillText(`l${idx + 1}≈${Math.round(pos)}`, TUBE_L - 18, ry + 3.5);
+            ctx.restore();
+          });
+        }
+
+        // Pít-tông & Vạch dấu đỏ
+        const pGrad = ctx.createLinearGradient(TUBE_L, 0, TUBE_R, 0);
+        pGrad.addColorStop(0, "#64748B");
+        pGrad.addColorStop(0.4, "#E2E8F0");
+        pGrad.addColorStop(1, "#475569");
+        ctx.fillStyle = pGrad;
+        rrect(ctx, TUBE_L + 2.5, pistonY - 30, TUBE_W - 5, 30, 3);
+        ctx.fill();
+        ctx.fillStyle = "#1E293B";
+        ctx.fillRect(TUBE_L + 2, pistonY - 25, TUBE_W - 4, 4);
+        ctx.fillRect(TUBE_L + 2, pistonY - 9, TUBE_W - 4, 4);
+        ctx.strokeStyle = "#DC2626";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(TUBE_L - 2, pistonY);
+        ctx.lineTo(TUBE_R + 14, pistonY);
+        ctx.stroke();
+
+        // Thành ống thủy tinh
+        ctx.strokeStyle = "#64748B";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(TUBE_L, TUBE_TOP_Y);
+        ctx.lineTo(TUBE_L, TUBE_BOTTOM_Y);
+        ctx.moveTo(TUBE_R, TUBE_TOP_Y);
+        ctx.lineTo(TUBE_R, TUBE_BOTTOM_Y);
+        ctx.stroke();
+
+        // Thước chia độ 0 - 660 mm
+        const rx = TUBE_R + 3;
+        ctx.fillStyle = "rgba(241,245,249,0.9)";
+        ctx.fillRect(rx, SCALE_TOP_Y - 10, 44, TUBE_BOTTOM_Y - SCALE_TOP_Y + 20);
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rx, SCALE_TOP_Y - 10, 44, TUBE_BOTTOM_Y - SCALE_TOP_Y + 20);
+        ctx.fillStyle = "#475569";
+        ctx.font = "700 9.5px monospace";
+        ctx.fillText("mm", rx + 18, SCALE_TOP_Y - 14);
+        for (let mm = 0; mm <= TUBE_MAX_SCALE_MM; mm += 2) {
+          const y = mmToY(mm);
+          const maj = mm % 50 === 0 || mm === 660;
+          const med = mm % 10 === 0;
+          ctx.strokeStyle = maj ? "#0F172A" : med ? "#475569" : "#94A3B8";
+          ctx.lineWidth = maj ? 1.3 : med ? 0.9 : 0.65;
+          ctx.beginPath();
+          ctx.moveTo(rx, y);
+          ctx.lineTo(rx + (maj ? 13 : med ? 8.5 : 4.5), y);
+          ctx.stroke();
+          if (maj) {
+            ctx.fillStyle = "#1E293B";
+            ctx.font = "600 9.5px monospace";
+            ctx.fillText(String(mm), rx + 16, y + 3.2);
+          }
+        }
+
+        // Máy phát tần số dạng sin có màn hình LED
+        ctx.fillStyle = "#1E293B";
+        rrect(ctx, GEN_X, GEN_Y, GEN_W, GEN_H - 4, 9);
+        ctx.fill();
+        ctx.fillStyle = "#CBD5E1";
+        ctx.font = "600 10.5px sans-serif";
+        ctx.fillText("MÁY PHÁT TẦN SỐ DẠNG SIN", GEN_X + 14, GEN_Y + 20);
+        ctx.fillStyle = state.isPowerOn ? "#06151C" : "#0F172A";
+        rrect(ctx, GEN_X + 14, GEN_Y + 28, GEN_W - 28, 62, 6);
+        ctx.fill();
+        if (state.isPowerOn) {
+          ctx.fillStyle = "#38BDF8";
+          ctx.font = "700 24px monospace";
+          ctx.fillText(`${state.frequency} Hz`, GEN_X + 26, GEN_Y + 62);
+          ctx.fillStyle = "#94A3B8";
+          ctx.font = "500 10.5px monospace";
+          ctx.fillText(`T=${fmtVi(state.temperature, 1)}°C  ${fmtVi(resp.db, 1)} dB`, GEN_X + 26, GEN_Y + 80);
+        } else {
+          ctx.fillStyle = "#475569";
+          ctx.font = "700 20px monospace";
+          ctx.fillText("--- Hz", GEN_X + 26, GEN_Y + 62);
+          ctx.font = "500 10.5px sans-serif";
+          ctx.fillText("Đang tắt nguồn", GEN_X + 26, GEN_Y + 80);
+        }
+        ctx.fillStyle = state.isPowerOn ? "#059669" : "#475569";
+        rrect(ctx, GEN_BTN.x, GEN_BTN.y, GEN_BTN.w, GEN_BTN.h, 5);
+        ctx.fill();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "700 10.5px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(state.isPowerOn ? "BẬT" : "TẮT", GEN_BTN.x + GEN_BTN.w / 2, GEN_BTN.y + 20);
+        ctx.textAlign = "left";
+
+        // Kính lúp quang học phóng to 3,8x đọc từng 1 mm
+        const bx = 468, bw = 256, bh = 196;
+        const by = Math.max(76, Math.min(242, pistonY - bh / 2));
+        ctx.save();
+        ctx.strokeStyle = "#DC2626";
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(TUBE_R + 24, pistonY);
+        ctx.lineTo(bx - 4, by + bh / 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = "#FFFFFF";
+        rrect(ctx, bx, by, bw, bh, 10);
+        ctx.fill();
+        ctx.strokeStyle = resp.isResonant && state.isPowerOn ? "#D97706" : "#CBD5E1";
+        ctx.lineWidth = resp.isResonant && state.isPowerOn ? 2 : 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#334155";
+        ctx.font = "600 11.5px sans-serif";
+        ctx.fillText("Kính lúp đọc vạch chia (×3,8)", bx + 12, by + 20);
+
+        const vx = bx + 10, vy = by + 32, vw = bw - 20, vh = 124, cy = vy + vh / 2;
+        const zPx = 5.4;
+        ctx.save();
+        rrect(ctx, vx, vy, vw, vh, 6);
+        ctx.clip();
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fillRect(vx, vy, vw, vh);
+        const mRight = vx + 106;
+        ctx.fillStyle = "#CBD5E1";
+        ctx.fillRect(vx + 6, vy, mRight - vx - 10, cy - vy);
+        ctx.fillStyle = "#1E293B";
+        ctx.fillRect(vx + 5, cy - 18, mRight - vx - 8, 9);
+        ctx.strokeStyle = "#64748B";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(mRight, vy);
+        ctx.lineTo(mRight, vy + vh);
+        ctx.stroke();
+
+        const minM = Math.max(0, Math.floor(state.pistonMm - 13));
+        const maxM = Math.min(TUBE_MAX_SCALE_MM, Math.ceil(state.pistonMm + 13));
+        for (let mm = minM; mm <= maxM; mm++) {
+          const ty = cy - (mm - state.pistonMm) * zPx;
+          const is10 = mm % 10 === 0, is5 = mm % 5 === 0 && !is10;
+          ctx.strokeStyle = is10 ? "#0F172A" : is5 ? "#334155" : "#64748B";
+          ctx.lineWidth = is10 ? 1.8 : is5 ? 1.3 : 0.95;
+          ctx.beginPath();
+          ctx.moveTo(mRight + 4, ty);
+          ctx.lineTo(mRight + 4 + (is10 ? 28 : is5 ? 19 : 11), ty);
+          ctx.stroke();
+          if (is10) {
+            ctx.fillStyle = "#0F172A";
+            ctx.font = "700 12px monospace";
+            ctx.fillText(`${mm} mm`, mRight + 36, ty + 4);
+          }
+        }
+        ctx.strokeStyle = "#DC2626";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(vx, cy);
+        ctx.lineTo(mRight + 34, cy);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = "#0F172A";
+        ctx.font = "700 14px monospace";
+        ctx.fillText(`l = ${state.pistonMm} mm`, bx + 14, by + bh - 12);
+        if (state.isPowerOn && resp.isResonant) {
+          ctx.fillStyle = "#B45309";
+          ctx.font = "700 11.5px sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText("▲ CỘNG HƯỞNG!", bx + bw - 12, by + bh - 13);
+          ctx.textAlign = "left";
+        }
+      }
+
+      function drawOscilloscope(resp) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const W = 440, H = 112;
+        if (scopeCanvas.width !== W * dpr || scopeCanvas.height !== H * dpr) {
+          scopeCanvas.width = W * dpr;
+          scopeCanvas.height = H * dpr;
+        }
+        const ctx = scopeCtx;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#0B1320";
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = "rgba(56,189,248,0.12)";
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= W; x += 44) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y <= H; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+        const midY = H / 2;
+        const cycles = 2.4 + ((state.frequency - FREQ_MIN) / (FREQ_MAX - FREQ_MIN)) * 7.2;
+        const amp = state.isPowerOn ? 7 + 39 * Math.pow(resp.gain, 0.9) : 0.8;
+        ctx.strokeStyle = !state.isPowerOn ? "#475569" : resp.isResonant ? "#FBBF24" : "#38BDF8";
+        ctx.lineWidth = resp.isResonant && state.isPowerOn ? 2.4 : 1.9;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 2) {
+          const y = midY - Math.sin((x / W) * Math.PI * 2 * cycles - scopePhase) * amp;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      /* ---------------- CẬP NHẬT GIAO DIỆN & SỰ KIỆN TƯƠNG TÁC ---------------- */
+      function syncUI() {
+        const resp = calcResponse();
+        if (state.isPowerOn && resp.db > state.peakDb) state.peakDb = resp.db;
+        if (!state.isPowerOn) state.peakDb = 36.0;
+
+        const vTheo = calcTheoreticalSpeed(state.temperature);
+        const lambdaMm = (resp.v / state.frequency) * 1000;
+        const resList = calcResonances(resp.v, state.frequency);
+
+        document.getElementById("freqDisplay").textContent = state.frequency;
+        document.getElementById("freqSlider").value = state.frequency;
+        document.getElementById("pistonDisplay").textContent = state.pistonMm;
+        document.getElementById("pistonSlider").value = state.pistonMm;
+        document.getElementById("tempDisplay").textContent = fmtVi(state.temperature, 1);
+        document.getElementById("tempSlider").value = state.temperature;
+        document.getElementById("vTheoryText").textContent = `${fmtVi(vTheo, 1)} m/s`;
+        document.getElementById("lowFreqWarn").classList.toggle("hidden", resList.length >= 2);
+
+        document.getElementById("liveSummaryText").textContent =
+          `l = ${state.pistonMm} mm · f = ${state.frequency} Hz · T = ${fmtVi(state.temperature, 1)} °C · λ ≈ ${Math.round(lambdaMm)} mm`;
+
+        document.getElementById("dbValue").textContent = fmtVi(resp.db, 1);
+        document.getElementById("peakDbText").textContent = fmtVi(state.peakDb, 1);
+        const pct = Math.max(0, Math.min(100, ((resp.db - 35) / 57) * 100));
+        const pkPct = Math.max(0, Math.min(100, ((state.peakDb - 35) / 57) * 100));
+        const dbBar = document.getElementById("dbBar");
+        dbBar.style.width = `${pct}%`;
+        dbBar.className = `h-full ${!state.isPowerOn ? "bg-slate-300" : resp.isResonant ? "bg-amber-500" : "bg-sky-600"}`;
+        const pkLine = document.getElementById("dbPeakLine");
+        pkLine.classList.toggle("hidden", !state.isPowerOn);
+        pkLine.style.left = `${pkPct}%`;
+
+        const st = document.getElementById("statusText");
+        if (!state.isPowerOn) {
+          st.textContent = "○ Tắt nguồn";
+          st.className = "text-xs text-slate-500 mt-0.5";
+        } else if (resp.isResonant) {
+          st.textContent = "▲ Cộng hưởng cực đại";
+          st.className = "text-xs text-amber-700 font-semibold mt-0.5";
+        } else {
+          st.textContent = "● Đang dò vị trí âm to nhất";
+          st.className = "text-xs text-sky-700 font-medium mt-0.5";
+        }
+
+        const btnP = document.getElementById("btnPower");
+        btnP.textContent = state.isPowerOn ? "Máy phát: Đang bật" : "Bật máy phát tần số";
+        btnP.className = `flex-1 py-2.5 px-4 rounded-lg text-white text-xs sm:text-sm font-semibold cursor-pointer ${
+          state.isPowerOn ? "bg-emerald-600 hover:bg-emerald-700" : "bg-slate-900 hover:bg-slate-800"
+        }`;
+
+        document.getElementById("btnMute").textContent = state.isMuted ? "Bật tiếng" : "Tắt tiếng";
+        document.getElementById("btnQuickMute").textContent = state.isMuted ? "Âm thanh: Tắt" : "Âm thanh: Bật";
+        document.getElementById("realErrorBadge").textContent = state.realisticError ? "BẬT" : "TẮT";
+        document.getElementById("hintsBadge").textContent = state.showHints ? "HIỆN" : "ẨN";
+        document.getElementById("btnRecordL1").textContent = `Ghi nhận l₁ (${state.pistonMm} mm)`;
+        document.getElementById("btnRecordL2").textContent = `Ghi nhận l₂ (${state.pistonMm} mm)`;
+        document.getElementById("activeTrialHint").textContent = `Đang chọn Lần đo ${state.activeTrial + 1}`;
+
+        renderTable();
+        renderGuideTable();
+        updateAudio();
+      }
+
+      function renderGuideTable() {
+        const hasL1 = state.trials.some((t) => t.l1 !== null);
+        const doneTrials = state.trials.filter((t) => t.l1 !== null && t.l2 !== null && t.l2 > t.l1).length;
+        const steps = [
+          {
+            n: 1,
+            t: "Thiết lập nguồn âm & môi trường",
+            a: 'Bấm "Bật máy phát tần số", chọn f ổn định (500–800 Hz) và kiểm tra nhiệt độ T (°C). Có thể bấm "Tắt tiếng" nếu ở lớp học.',
+            o: "Màn hình LED hiện tần số f, dao động kí hiện sóng sin và cột khí bắt đầu dao động.",
+            ok: state.isPowerOn || hasL1 || doneTrials > 0,
+          },
+          {
+            n: 2,
+            t: "Dò & ghi nhận vị trí cộng hưởng lần 1 (l₁)",
+            a: 'Kéo pít-tông từ dưới lên trên (hoặc dùng phím ↑ ↓ chỉnh ±1 mm) tới khi đồng hồ dB đạt cực đại đầu tiên rồi bấm "Ghi nhận l₁".',
+            o: "Đọc chính xác đến 1 mm qua Kính lúp tại vạch dấu đỏ; tại mặt pít-tông luôn là Nút sóng.",
+            ok: hasL1,
+          },
+          {
+            n: 3,
+            t: "Dò & ghi nhận vị trí cộng hưởng lần 2 (l₂)",
+            a: 'Tiếp tục kéo pít-tông lên cao tới cực đại dB kế tiếp, tinh chỉnh ±1 mm rồi bấm "Ghi nhận l₂".',
+            o: "Chọn đúng 2 cực đại liên tiếp (l₂ > l₁). Hệ thống tự tính d = l₂ − l₁ = λ/2 (triệt tiêu Δl).",
+            ok: doneTrials >= 1,
+          },
+          {
+            n: 4,
+            t: "Lặp lại đo để tăng độ chính xác (2–3 lần)",
+            a: 'Chọn thẻ "Lần 2", "Lần 3" ở Bảng 15.1 rồi lặp lại Bước 2 và Bước 3 (có thể giữ nguyên hoặc đổi f).',
+            o: "Khi giữ nguyên tần số f, các giá trị d = l₂ − l₁ phải xấp xỉ bằng nhau.",
+            ok: doneTrials >= 2,
+            note: `Đã đo ${doneTrials}/3 lần`,
+          },
+          {
+            n: 5,
+            t: "Tự tính tốc độ truyền âm v & Đối chiếu",
+            a: 'Đổi d sang mét (chia 1000), tính v = 2·d·f (m/s), nhập vào ô kết quả và bấm "Kiểm tra & Đối chiếu kết quả".',
+            o: "Đối chiếu % sai lệch với v = 331,4 + 0,6·T (m/s) và đọc giải thích nguyên nhân sai số.",
+            ok: state.lastVerification !== null,
+          },
+          {
+            n: 6,
+            t: "Xuất phiếu kết quả nộp bài",
+            a: 'Nhập Họ tên, Lớp rồi bấm "Xuất ảnh PNG" (hoặc "Xuất file CSV") để nộp lên Padlet của lớp.',
+            o: "Ảnh PNG tự động lưu ảnh bộ thí nghiệm, Bảng 15.1 và kết quả đối chiếu.",
+            ok: state.hasExported,
+          },
+        ];
+        const count = steps.filter((s) => s.ok).length;
+        document.getElementById("guideProgressText").textContent =
+          `Tiến độ thực hành: ${count}/6 bước · Tự động cập nhật theo thao tác`;
+        document.getElementById("guideTableBody").innerHTML = steps
+          .map(
+            (s) => `<tr class="${s.ok ? "bg-emerald-50/40" : "bg-white"}">
+              <td class="py-2.5 px-3 font-mono-num font-semibold text-slate-900 whitespace-nowrap">Bước ${s.n}</td>
+              <td class="py-2.5 px-3 text-slate-700"><div class="font-semibold text-slate-900 mb-0.5">${s.t}</div><div>${s.a}</div></td>
+              <td class="py-2.5 px-3 text-slate-600">${s.o}</td>
+              <td class="py-2.5 px-3 text-center whitespace-nowrap font-medium ${s.ok ? "text-emerald-700" : "text-slate-500"}">${s.ok ? "✓ Đã xong" : s.note ? `○ ${s.note}` : "○ Chờ làm"}</td>
+            </tr>`
+          )
+          .join("");
+      }
+
+      function renderTable() {
+        const tbody = document.getElementById("tableBody");
+        tbody.innerHTML = state.trials
+          .map((t, idx) => {
+            const d = t.l1 !== null && t.l2 !== null ? t.l2 - t.l1 : null;
+            return `<tr class="${idx === state.activeTrial ? "bg-sky-50" : ""} cursor-pointer" data-row="${idx}">
+              <td class="py-2 px-2.5 font-sans font-medium">Lần ${t.index}</td>
+              <td class="py-2 px-2 text-right">${t.frequency}</td>
+              <td class="py-2 px-2 text-right font-semibold">${t.l1 ?? "—"}</td>
+              <td class="py-2 px-2 text-right font-semibold">${t.l2 ?? "—"}</td>
+              <td class="py-2 px-2 text-right font-semibold ${d !== null && d <= 0 ? "text-red-600" : "text-sky-700"}">${d ?? "—"}</td>
+              <td class="py-2 px-2 text-center"><button type="button" data-del="${idx}" class="text-slate-400 hover:text-red-600 cursor-pointer">✕</button></td>
+            </tr>`;
+          })
+          .join("");
+        tbody.querySelectorAll("tr").forEach((tr) => {
+          tr.addEventListener("click", () => {
+            state.activeTrial = Number(tr.dataset.row);
+            syncTabs();
+            syncUI();
+          });
+        });
+        tbody.querySelectorAll("[data-del]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const i = Number(btn.dataset.del);
+            state.trials[i].l1 = null;
+            state.trials[i].l2 = null;
+            syncUI();
+          });
+        });
+      }
+
+      function syncTabs() {
+        document.querySelectorAll(".trial-tab").forEach((b) => {
+          const active = Number(b.dataset.trial) === state.activeTrial;
+          b.className = `trial-tab px-2.5 py-1 rounded-md font-medium cursor-pointer ${
+            active ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+          }`;
+        });
+      }
+
+      // Kéo thả pít-tông trực tiếp trên Canvas (chuột + cảm ứng)
+      function getCanvasPt(e) {
+        const r = appCanvas.getBoundingClientRect();
+        return { x: ((e.clientX - r.left) / r.width) * LOGICAL_W, y: ((e.clientY - r.top) / r.height) * LOGICAL_H };
+      }
+      appCanvas.addEventListener("pointerdown", (e) => {
+        const pt = getCanvasPt(e);
+        if (pt.x >= GEN_BTN.x - 6 && pt.x <= GEN_BTN.x + GEN_BTN.w + 6 && pt.y >= GEN_BTN.y - 6 && pt.y <= GEN_BTN.y + GEN_BTN.h + 6) {
+          state.isPowerOn = !state.isPowerOn;
+          syncUI();
+          return;
+        }
+        const hY = 128 + (state.pistonMm / TUBE_MAX_SCALE_MM) * 400;
+        if (pt.x >= 100 && pt.x <= 156 && pt.y >= hY - 26 && pt.y <= hY + 36) {
+          appCanvas.setPointerCapture(e.pointerId);
+          state.isDragging = true;
+          state.dragMode = "handle";
+          state.dragStartY = pt.y;
+          state.dragStartMm = state.pistonMm;
+          return;
+        }
+        if (pt.x >= TUBE_L - 26 && pt.x <= TUBE_R + 46 && pt.y >= TUBE_TOP_Y - 12 && pt.y <= TUBE_BOTTOM_Y + 14) {
+          appCanvas.setPointerCapture(e.pointerId);
+          state.isDragging = true;
+          state.dragMode = "piston";
+          state.pistonMm = yToMm(pt.y);
+          syncUI();
+        }
+      });
+      appCanvas.addEventListener("pointermove", (e) => {
+        if (!state.isDragging) return;
+        const pt = getCanvasPt(e);
+        if (state.dragMode === "piston") {
+          state.pistonMm = yToMm(pt.y);
+        } else if (state.dragMode === "handle") {
+          const delta = ((pt.y - state.dragStartY) / 400) * TUBE_MAX_SCALE_MM;
+          state.pistonMm = Math.max(0, Math.min(TUBE_MAX_SCALE_MM, Math.round(state.dragStartMm + delta)));
+        }
+        syncUI();
+      });
+      appCanvas.addEventListener("pointerup", () => {
+        state.isDragging = false;
+        state.dragMode = "none";
+      });
+
+      // Các nút điều khiển
+      document.getElementById("btnPower").addEventListener("click", () => { state.isPowerOn = !state.isPowerOn; syncUI(); });
+      const toggleMute = () => { state.isMuted = !state.isMuted; syncUI(); };
+      document.getElementById("btnMute").addEventListener("click", toggleMute);
+      document.getElementById("btnQuickMute").addEventListener("click", toggleMute);
+      document.getElementById("btnResetPeak").addEventListener("click", () => { state.peakDb = calcResponse().db; syncUI(); });
+
+      document.getElementById("freqSlider").addEventListener("input", (e) => { state.frequency = Number(e.target.value); state.peakDb = 36; syncUI(); });
+      document.querySelectorAll(".fstep-btn").forEach((b) =>
+        b.addEventListener("click", () => {
+          state.frequency = Math.max(FREQ_MIN, Math.min(FREQ_MAX, state.frequency + Number(b.dataset.fstep)));
+          state.peakDb = 36;
+          syncUI();
+        })
+      );
+      document.getElementById("pistonSlider").addEventListener("input", (e) => { state.pistonMm = Number(e.target.value); syncUI(); });
+      document.querySelectorAll(".pstep-btn").forEach((b) =>
+        b.addEventListener("click", () => {
+          state.pistonMm = Math.max(0, Math.min(TUBE_MAX_SCALE_MM, state.pistonMm + Number(b.dataset.pstep)));
+          syncUI();
+        })
+      );
+      document.getElementById("tempSlider").addEventListener("input", (e) => { state.temperature = Number(e.target.value); state.peakDb = 36; syncUI(); });
+
+      document.getElementById("btnRealError").addEventListener("click", () => {
+        state.realisticError = !state.realisticError;
+        state.errorFactor = state.realisticError ? (Math.random() * 2 - 1) * 0.005 : 0;
+        syncUI();
+      });
+      document.getElementById("btnShowHints").addEventListener("click", () => { state.showHints = !state.showHints; syncUI(); });
+
+      document.querySelectorAll(".vmode-btn").forEach((b) =>
+        b.addEventListener("click", () => {
+          state.visualMode = b.dataset.vmode;
+          document.querySelectorAll(".vmode-btn").forEach((x) => {
+            x.className = `vmode-btn px-2.5 py-1 rounded-md font-medium cursor-pointer ${
+              x.dataset.vmode === state.visualMode ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+            }`;
+          });
+        })
+      );
+
+      document.querySelectorAll(".trial-tab").forEach((b) =>
+        b.addEventListener("click", () => {
+          state.activeTrial = Number(b.dataset.trial);
+          syncTabs();
+          syncUI();
+        })
+      );
+      document.getElementById("btnRecordL1").addEventListener("click", () => {
+        const t = state.trials[state.activeTrial];
+        t.frequency = state.frequency;
+        t.temperature = state.temperature;
+        t.l1 = state.pistonMm;
+        syncUI();
+      });
+      document.getElementById("btnRecordL2").addEventListener("click", () => {
+        const t = state.trials[state.activeTrial];
+        t.frequency = state.frequency;
+        t.temperature = state.temperature;
+        t.l2 = state.pistonMm;
+        syncUI();
+      });
+
+      // Kiểm tra & Đối chiếu kết quả
+      document.getElementById("btnVerify").addEventListener("click", () => {
+        const raw = document.getElementById("studentVInput").value.trim().replace(",", ".");
+        const studentV = parseFloat(raw);
+        const box = document.getElementById("verifyBox");
+        box.classList.remove("hidden");
+
+        if (!raw || isNaN(studentV) || studentV <= 0) {
+          box.className = "rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700";
+          box.textContent = "Vui lòng nhập giá trị tốc độ truyền âm hợp lệ (m/s), ví dụ: 346,4.";
+          return;
+        }
+        const valid = state.trials.filter((t) => t.l1 !== null && t.l2 !== null && t.l2 > t.l1);
+        if (!valid.length) {
+          box.className = "rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700";
+          box.textContent = "Chưa có lần đo hợp lệ (cần ghi nhận đủ l₁ và l₂ với l₂ > l₁).";
+          return;
+        }
+        const vTable = valid.reduce((s, t) => s + 2 * ((t.l2 - t.l1) / 1000) * t.frequency, 0) / valid.length;
+        const vTheo = calcTheoreticalSpeed(state.temperature);
+        const dev = (Math.abs(studentV - vTheo) / vTheo) * 100;
+        const fDiff = (Math.abs(studentV - vTable) / vTable) * 100;
+        state.lastVerification = { studentV, vTable, vTheo, dev };
+
+        let note = fDiff > 1.5
+          ? `Lưu ý phép tính: Theo bảng 15.1, v = 2·d·f = ${fmtVi(vTable, 1)} m/s.`
+          : `Phép tính v = 2·d·f hoàn toàn chính xác (${fmtVi(vTable, 1)} m/s).`;
+        if (studentV > 10000) note = "Lỗi đổi đơn vị: Cần đổi d từ mm sang m (chia cho 1000) trước khi nhân.";
+
+        const ok = dev <= 1.5 && fDiff <= 1.5;
+        const mid = dev <= 4.0 && fDiff <= 2.5;
+        renderGuideTable();
+        box.className = `rounded-lg border p-3 text-xs space-y-1.5 ${
+          ok ? "border-emerald-200 bg-emerald-50" : mid ? "border-amber-200 bg-amber-50" : "border-red-200 bg-red-50"
+        }`;
+        box.innerHTML = `
+          <div class="font-bold text-slate-900">${ok ? "Kết quả rất chính xác — Đạt yêu cầu!" : mid ? "Kết quả chấp nhận được — Có sai số nhỏ" : "Sai lệch lớn — Cần kiểm tra lại"}</div>
+          <div class="font-mono-num">Bạn tính: <strong>${fmtVi(studentV, 1)} m/s</strong> · Chuẩn: <strong>${fmtVi(vTheo, 1)} m/s</strong> · Sai lệch: <strong>${fmtVi(dev, 2)}%</strong></div>
+          <div>• ${note}</div>
+          <div class="text-slate-600">• Nguyên nhân sai số: Hiệu chỉnh đầu ống Δl được triệt tiêu khi lấy d = l₂ − l₁; sai số đọc vạch chia ±1 mm; cảm nhận đỉnh dB và nhiệt độ không khí.</div>
+        `;
+      });
+
+      // Xuất ảnh PNG phiếu thực hành nộp Padlet
+      function exportPng() {
+        const out = document.createElement("canvas");
+        out.width = 1400;
+        out.height = 860;
+        const c = out.getContext("2d");
+        c.fillStyle = "#F8FAFC";
+        c.fillRect(0, 0, 1400, 860);
+        c.fillStyle = "#0F172A";
+        c.fillRect(0, 0, 1400, 84);
+        c.fillStyle = "#FFFFFF";
+        c.font = "700 22px sans-serif";
+        c.fillText("PHIẾU KẾT QUẢ THỰC HÀNH — BÀI 15: ĐO TỐC ĐỘ TRUYỀN ÂM TRONG KHÔNG KHÍ", 32, 38);
+        c.fillStyle = "#CBD5E1";
+        c.font = "400 14px sans-serif";
+        const sName = document.getElementById("studentName").value || "................";
+        const sClass = document.getElementById("studentClass").value || ".......";
+        c.fillText(`Học sinh: ${sName}  |  Lớp: ${sClass}  |  Ngày: ${new Date().toLocaleString("vi-VN")}`, 32, 66);
+        c.drawImage(appCanvas, 28, 108, 650, 600);
+        c.fillStyle = "#FFFFFF";
+        c.strokeStyle = "#CBD5E1";
+        c.fillRect(704, 108, 668, 720);
+        c.strokeRect(704, 108, 668, 720);
+        c.fillStyle = "#0F172A";
+        c.font = "700 17px sans-serif";
+        c.fillText("Bảng 15.1 — Kết quả đo vị trí cộng hưởng âm", 728, 146);
+        c.font = "500 14px monospace";
+        c.fillText(`T = ${fmtVi(state.temperature, 1)} °C   |   v lí thuyết = ${fmtVi(calcTheoreticalSpeed(state.temperature), 1)} m/s`, 728, 178);
+        state.trials.forEach((t, i) => {
+          const d = t.l1 !== null && t.l2 !== null ? t.l2 - t.l1 : null;
+          const v = d !== null && d > 0 ? 2 * (d / 1000) * t.frequency : null;
+          c.fillText(
+            `Lần ${t.index}: f=${t.frequency}Hz  l1=${t.l1 ?? "—"}mm  l2=${t.l2 ?? "—"}mm  d=${d ?? "—"}mm  v=${v ? fmtVi(v, 1) : "—"}m/s`,
+            728,
+            230 + i * 42
+          );
+        });
+        if (state.lastVerification) {
+          const lv = state.lastVerification;
+          c.fillStyle = "#059669";
+          c.font = "700 16px sans-serif";
+          c.fillText(`Đối chiếu: Bạn tính ${fmtVi(lv.studentV, 1)} m/s — Sai lệch ${fmtVi(lv.dev, 2)}%`, 728, 390);
+        }
+        const a = document.createElement("a");
+        a.download = "PhieuThucHanh_Bai15.png";
+        a.href = out.toDataURL("image/png");
+        a.click();
+        state.hasExported = true;
+        renderGuideTable();
+      }
+      document.getElementById("btnExportPng").addEventListener("click", exportPng);
+      document.getElementById("btnTopExportPng").addEventListener("click", exportPng);
+      document.getElementById("btnToggleGuide").addEventListener("click", () => {
+        state.guideExpanded = !state.guideExpanded;
+        document.getElementById("guideTableWrap").classList.toggle("hidden", !state.guideExpanded);
+        document.getElementById("btnToggleGuide").textContent = state.guideExpanded ? "Thu gọn" : "Mở bảng";
+      });
+
+      // Xuất CSV chuẩn UTF-8 BOM cho Excel
+      document.getElementById("btnExportCsv").addEventListener("click", () => {
+        const sName = document.getElementById("studentName").value || "Chưa nhập";
+        const sClass = document.getElementById("studentClass").value || "Chưa nhập";
+        const rows = [
+          '"BÁO CÁO BÀI 15: ĐO TỐC ĐỘ TRUYỀN ÂM TRONG KHÔNG KHÍ"',
+          `"Họ tên","${sName}"`,
+          `"Lớp","${sClass}"`,
+          `"Nhiệt độ T (°C)","${state.temperature}"`,
+          "",
+          '"Lần đo","f (Hz)","l1 (mm)","l2 (mm)","d = l2 - l1 (mm)","v = 2*d*f (m/s)"',
+          ...state.trials.map((t) => {
+            const d = t.l1 !== null && t.l2 !== null ? t.l2 - t.l1 : "";
+            const v = d && d > 0 ? (2 * (d / 1000) * t.frequency).toFixed(2) : "";
+            return [t.index, t.frequency, t.l1 ?? "", t.l2 ?? "", d, v].join(",");
+          }),
+        ];
+        const blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "Bai15_DoTocDoTruyenAm.csv";
+        a.click();
+        URL.revokeObjectURL(url);
+        state.hasExported = true;
+        renderGuideTable();
+      });
+
+      // Đặt lại thí nghiệm
+      document.getElementById("btnReset").addEventListener("click", () => {
+        state.isPowerOn = false;
+        state.frequency = 500;
+        state.temperature = 25.0;
+        state.pistonMm = 80;
+        state.peakDb = 36.0;
+        state.lastVerification = null;
+        state.hasExported = false;
+        state.trials.forEach((t) => { t.frequency = 500; t.temperature = 25.0; t.l1 = null; t.l2 = null; });
+        document.getElementById("studentVInput").value = "";
+        document.getElementById("verifyBox").classList.add("hidden");
+        syncUI();
+      });
+
+      // Phím mũi tên chỉnh pít-tông ±1 mm / ±10 mm
+      window.addEventListener("keydown", (e) => {
+        if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          const step = e.shiftKey ? 10 : 1;
+          state.pistonMm = Math.max(0, Math.min(TUBE_MAX_SCALE_MM, state.pistonMm + (e.key === "ArrowUp" ? step : -step)));
+          syncUI();
+        }
+      });
+
+      // Nhiễu nhẹ đồng hồ dB khi bật chế độ sai số thực tế
+      setInterval(() => {
+        if (state.realisticError && state.isPowerOn) {
+          state.dbJitter = (Math.random() - 0.5) * 0.45;
+          syncUI();
+        }
+      }, 250);
+
+      // Khởi động
+      syncUI();
+      requestAnimationFrame(renderLoop);
+    </script>
+  </body>
+</html>
