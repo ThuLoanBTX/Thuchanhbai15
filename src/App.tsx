@@ -38,12 +38,12 @@ function createInitialTrials(): TrialRecord[] {
 }
 
 export default function App() {
-  // Trạng thái nguồn âm và thông số môi trường
-  const [isPowerOn, setIsPowerOn] = useState<boolean>(false);
-  const [isMuted, setIsMuted] = useState<boolean>(false);
+  // Trạng thái nguồn âm và thông số môi trường (mặc định bật sẵn nguồn để quan sát sóng dừng ngay, tắt tiếng để tránh ồn)
+  const [isPowerOn, setIsPowerOn] = useState<boolean>(true);
+  const [isMuted, setIsMuted] = useState<boolean>(true);
   const [frequency, setFrequency] = useState<number>(FREQ_DEFAULT);
   const [temperature, setTemperature] = useState<number>(TEMP_DEFAULT);
-  const [pistonMm, setPistonMm] = useState<number>(80);
+  const [pistonMm, setPistonMm] = useState<number>(110);
 
   // Chế độ mô phỏng & hiển thị
   const [realisticError, setRealisticError] = useState<boolean>(false);
@@ -238,10 +238,10 @@ export default function App() {
 
   // Đặt lại toàn bộ thí nghiệm về trạng thái ban đầu
   const handleResetAll = () => {
-    setIsPowerOn(false);
+    setIsPowerOn(true);
     setFrequency(FREQ_DEFAULT);
     setTemperature(TEMP_DEFAULT);
-    setPistonMm(80);
+    setPistonMm(110);
     setPeakDb(36.0);
     setTrials(createInitialTrials());
     setActiveTrialIndex(0);
@@ -433,6 +433,9 @@ export default function App() {
                   pistonMm={pistonMm}
                   onPistonChange={setPistonMm}
                   frequency={frequency}
+                  onFrequencyStep={(delta) =>
+                    handleFrequencyChange(Math.max(200, Math.min(1000, frequency + delta)))
+                  }
                   temperature={temperature}
                   effectiveSpeed={effectiveSpeed}
                   isPowerOn={isPowerOn}

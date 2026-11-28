@@ -371,7 +371,9 @@ function formatFileTimestamp(): string {
  * để giáo viên/học sinh mở trực tiếp trên trình duyệt hoặc chia sẻ qua Zalo, Drive, LMS.
  */
 export async function downloadStandaloneHtml(): Promise<void> {
-  const response = await fetch('/bai-15-do-toc-do-truyen-am.html');
+  const baseUrl = import.meta.env.BASE_URL || './';
+  const targetUrl = `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}bai-15-do-toc-do-truyen-am.html`;
+  const response = await fetch(targetUrl);
   if (!response.ok) {
     throw new Error('Không tìm thấy tệp HTML độc lập.');
   }

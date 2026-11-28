@@ -428,13 +428,13 @@
       const FREQ_MIN = 200;
       const FREQ_MAX = 1000;
 
-      // Trạng thái toàn cục của thí nghiệm
+      // Trạng thái toàn cục của thí nghiệm (bật sẵn nguồn để thấy ngay sóng dừng, mặc định tắt tiếng tránh ồn)
       const state = {
-        isPowerOn: false,
-        isMuted: false,
+        isPowerOn: true,
+        isMuted: true,
         frequency: 500,
         temperature: 25.0,
-        pistonMm: 80,
+        pistonMm: 110,
         realisticError: false,
         errorFactor: 0,
         dbJitter: 0,
@@ -796,7 +796,7 @@
           }
         }
 
-        // Gợi ý vị trí cộng hưởng
+        // Gợi ý vị trí cộng hưởng đặt gọn bên phải thước đo (không đè nhãn Nút/Bụng)
         if (state.showHints) {
           const list = calcResonances(resp.v, state.frequency);
           list.forEach((pos, idx) => {
@@ -806,14 +806,13 @@
             ctx.lineWidth = 1.4;
             ctx.setLineDash([4, 3]);
             ctx.beginPath();
-            ctx.moveTo(TUBE_L - 14, ry);
-            ctx.lineTo(TUBE_R + 4, ry);
+            ctx.moveTo(TUBE_L + 2, ry);
+            ctx.lineTo(TUBE_R + 52, ry);
             ctx.stroke();
             ctx.setLineDash([]);
             ctx.fillStyle = "#B45309";
-            ctx.font = "600 10.5px monospace";
-            ctx.textAlign = "right";
-            ctx.fillText(`l${idx + 1}≈${Math.round(pos)}`, TUBE_L - 18, ry + 3.5);
+            ctx.font = "700 10px monospace";
+            ctx.fillText(`l${idx + 1}≈${Math.round(pos)}`, TUBE_R + 56, ry + 3.5);
             ctx.restore();
           });
         }
